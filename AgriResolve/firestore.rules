@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedInAs(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      allow read: if signedInAs(userId);
+      allow create: if signedInAs(userId)
+        && request.resource.data.keys().hasOnly([
+          'displayName', 'farmName', 'preferredLanguage', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 100
+        && (!('farmName' in request.resource.data)
+          || (request.resource.data.farmName is string && request.resource.data.farmName.size() <= 120))
+        && (!('preferredLanguage' in request.resource.data)
+          || request.resource.data.preferredLanguage in ['en', 'te', 'hi', 'ta'])
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if signedInAs(userId)
+        && request.resource.data.keys().hasOnly([
+          'displayName', 'farmName', 'preferredLanguage', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 100
+        && (!('farmName' in request.resource.data)
+          || (request.resource.data.farmName is string && request.resource.data.farmName.size() <= 120))
+        && (!('preferredLanguage' in request.resource.data)
+          || request.resource.data.preferredLanguage in ['en', 'te', 'hi', 'ta'])
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+
+      match /consultations/{consultationId} {
+        allow read, list: if signedInAs(userId);
+        allow create: if signedInAs(userId)
+          && request.resource.data.keys().hasOnly([
+            'category', 'question', 'answer', 'crop', 'language', 'createdAt'
+          ])
+          && request.resource.data.category in ['diagnosis', 'weather', 'chat']
+          && request.resource.data.question is string
+          && request.resource.data.question.size() <= 4000
+          && request.resource.data.answer is string
+          && request.resource.data.answer.size() > 0
+          && request.resource.data.answer.size() <= 12000
+          && request.resource.data.language in ['en', 'te', 'hi', 'ta']
+          && (!('crop' in request.resource.data)
+            || request.resource.data.crop == null
+            || (request.resource.data.crop is string && request.resource.data.crop.size() <= 100))
+          && request.resource.data.createdAt == request.time;
+        allow delete: if signedInAs(userId);
+      }
+    }
+
+    match /aiUsage/{userId} {
+      allow read, write: if false;
+    }
+  }
+}
